@@ -1,0 +1,23 @@
+# Compiled output
+out/
+target/
+*.class
+*.jar
+*.war
+
+# Logs & temp files
+*.log
+srv.out
+srv.err
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS files
+.DS_Store
+Thumbs.db

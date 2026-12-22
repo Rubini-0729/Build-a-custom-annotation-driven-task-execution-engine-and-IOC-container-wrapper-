@@ -1,0 +1,58 @@
+name: Java CI - Core Engine & Spring IoC
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  core-java-tests:
+    name: Core Java Engine & Dashboard (JDK ${{ matrix.java-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java-version: [ '17', '21' ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ matrix.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ matrix.java-version }}
+          distribution: 'temurin'
+
+      - name: Compile Core Java engine, dashboard, and test runner
+        run: |
+          mkdir -p out/web
+          cp src/main/resources/web/index.html out/web/index.html
+          find src/main/java -name '*.java' ! -path '*/spring/*' > sources.txt
+          echo src/test/java/com/assessment/engine/CoreEngineTestRunner.java >> sources.txt
+          javac --release 17 -d out @sources.txt
+
+      - name: Run Core Java test suite (10 assertions)
+        run: java -cp out com.assessment.engine.CoreEngineTestRunner
+
+      - name: Smoke test Core Java console demo
+        run: java -cp out com.assessment.engine.demo.CoreJavaApp
+
+  maven-spring-build:
+    name: Maven Build & Spring IoC Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build and run JUnit 5 Spring IoC tests
+        run: mvn -B test

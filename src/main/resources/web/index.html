@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Execution Engine &amp; IoC Container Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-2: #263348;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --success: #22c55e;
+            --success-bg: rgba(34, 197, 94, 0.14);
+            --warn: #f59e0b;
+            --warn-bg: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.15);
+            --skip: #94a3b8;
+            --skip-bg: rgba(148, 163, 184, 0.14);
+            --purple: #a78bfa;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 20px 28px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .title-block h1 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .subtitle {
+            color: var(--muted);
+            font-size: 0.88rem;
+            margin-top: 4px;
+        }
+        .pill-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--success);
+            background: var(--success-bg);
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        button {
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, transform 0.08s;
+        }
+        button:hover:not(:disabled) {
+            background: #334155;
+            border-color: #475569;
+        }
+        button:active:not(:disabled) { transform: translateY(1px); }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #082f49;
+        }
+        button.primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+        }
+        button.sm {
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            border-radius: 6px;
+        }
+        main {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 22px 24px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+        }
+        .kpi {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+        .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .kpi-value { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.35);
+        }
+        .panel-header h2 {
+            margin: 0;
+            font-size: 0.96rem;
+            font-weight: 600;
+        }
+        .panel-header span { font-size: 0.78rem; color: var(--muted); }
+        .panel-body { padding: 16px 18px; }
+        .dag-wrap { overflow-x: auto; padding: 6px 0; }
+        svg.dag { display: block; margin: 0 auto; }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 960px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px 10px;
+            border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+            vertical-align: top;
+        }
+        th {
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        tr:last-child td { border-bottom: none; }
+        .badge {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+        .status-SUCCESS { color: var(--success); background: var(--success-bg); }
+        .status-TIMED_OUT { color: var(--warn); background: var(--warn-bg); }
+        .status-FAILED { color: var(--danger); background: var(--danger-bg); }
+        .status-SKIPPED { color: var(--skip); background: var(--skip-bg); }
+        .status-PENDING { color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+        .prio-CRITICAL { color: #fca5a5; background: rgba(239, 68, 68, 0.16); }
+        .prio-HIGH { color: #fcd34d; background: rgba(245, 158, 11, 0.16); }
+        .prio-NORMAL { color: #93c5fd; background: rgba(59, 130, 246, 0.16); }
+        .prio-LOW { color: #cbd5e1; background: rgba(148, 163, 184, 0.16); }
+        .tag {
+            display: inline-block;
+            font-size: 0.68rem;
+            padding: 1px 6px;
+            border-radius: 5px;
+            background: rgba(167, 139, 250, 0.15);
+            color: var(--purple);
+            margin-left: 4px;
+            font-weight: 600;
+        }
+        .tag-off {
+            background: rgba(148, 163, 184, 0.15);
+            color: var(--muted);
+        }
+        .mono {
+            font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+            font-size: 0.78rem;
+        }
+        .log-box {
+            background: #090e1a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 280px;
+            overflow-y: auto;
+            font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+            font-size: 0.76rem;
+            line-height: 1.6;
+        }
+        .log-line { color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+        .bean-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .bean-item {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+            font-size: 0.76rem;
+            color: #e2e8f0;
+        }
+        .error-banner {
+            display: none;
+            background: var(--danger-bg);
+            border: 1px solid var(--danger);
+            color: #fecaca;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+        .muted { color: var(--muted); font-size: 0.78rem; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="title-block">
+        <h1>
+            Task Execution Engine &amp; IoC Wrapper
+            <span class="pill-live"><span class="dot"></span>LIVE</span>
+        </h1>
+        <div class="subtitle" id="containerType">Connecting to Core Java IoC container...</div>
+    </div>
+    <div class="actions">
+        <button class="primary" id="btnRunAll" onclick="runAction('all', '')">Run All Tasks</button>
+        <button onclick="runAction('group', 'pipeline')">Run Pipeline</button>
+        <button onclick="runAction('group', 'reporting')">Run Reporting</button>
+        <button onclick="resetState()">Reset Results</button>
+    </div>
+</header>
+
+<main>
+    <div class="error-banner" id="errorBanner"></div>
+
+    <section class="kpis">
+        <div class="kpi"><div class="kpi-label">IoC Beans</div><div class="kpi-value" id="kpiBeans">-</div></div>
+        <div class="kpi"><div class="kpi-label">Discovered Tasks</div><div class="kpi-value" id="kpiTasks">-</div></div>
+        <div class="kpi"><div class="kpi-label">Success</div><div class="kpi-value" style="color:var(--success)" id="kpiSuccess">0</div></div>
+        <div class="kpi"><div class="kpi-label">Timed Out / Failed</div><div class="kpi-value" style="color:var(--warn)" id="kpiFailed">0</div></div>
+        <div class="kpi"><div class="kpi-label">Skipped</div><div class="kpi-value" style="color:var(--skip)" id="kpiSkipped">0</div></div>
+        <div class="kpi"><div class="kpi-label">Audit Entries</div><div class="kpi-value" style="color:var(--accent)" id="kpiAudit">0</div></div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Task Dependency Graph (DAG)</h2>
+            <span>Topological waves · click a task row below to run individually</span>
+        </div>
+        <div class="panel-body dag-wrap" id="dagContainer"></div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Registered Tasks &amp; Execution Results</h2>
+            <span id="tasksSubtitle">0 tasks</span>
+        </div>
+        <div class="panel-body" style="padding:0; overflow-x:auto;">
+            <table>
+                <thead>
+                <tr>
+                    <th>Task</th>
+                    <th>Group</th>
+                    <th>Priority</th>
+                    <th>Dependencies</th>
+                    <th>Config</th>
+                    <th>Status</th>
+                    <th>Tries</th>
+                    <th>Duration</th>
+                    <th>Result / Error</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody id="tasksBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Live Telemetry Console</h2>
+                <span>TaskExecutionListener events</span>
+            </div>
+            <div class="panel-body">
+                <div class="log-box" id="eventLog"></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>IoC Container Beans</h2>
+                <span id="beansCount">0 beans</span>
+            </div>
+            <div class="panel-body">
+                <div class="bean-list" id="beansList"></div>
+                <h3 style="margin:18px 0 8px; font-size:0.86rem; color:var(--muted);">AuditService Lifecycle Entries (@BeforeTask / @AfterTask / @OnTaskError)</h3>
+                <div class="log-box" style="max-height:140px;" id="auditLog"></div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script>
+    const STATUS_COLORS = {
+        SUCCESS:   { stroke: "#22c55e", fill: "#112a1d", badge: "#22c55e" },
+        TIMED_OUT: { stroke: "#f59e0b", fill: "#2a200e", badge: "#f59e0b" },
+        FAILED:    { stroke: "#ef4444", fill: "#2c1315", badge: "#ef4444" },
+        SKIPPED:   { stroke: "#64748b", fill: "#1e293b", badge: "#94a3b8" },
+        PENDING:   { stroke: "#38bdf8", fill: "#172554", badge: "#38bdf8" }
+    };
+
+    function esc(s) {
+        return String(s ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function setError(msg) {
+        const el = document.getElementById("errorBanner");
+        if (!msg) {
+            el.style.display = "none";
+            el.textContent = "";
+        } else {
+            el.style.display = "block";
+            el.textContent = msg;
+        }
+    }
+
+    function setButtonsDisabled(disabled) {
+        document.querySelectorAll("button").forEach(b => b.disabled = disabled);
+    }
+
+    async function fetchState() {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        render(data);
+    }
+
+    async function runAction(mode, target) {
+        setError("");
+        setButtonsDisabled(true);
+        try {
+            const url = `/api/run?mode=${encodeURIComponent(mode)}&target=${encodeURIComponent(target)}`;
+            const res = await fetch(url, { method: "POST" });
+            const data = await res.json();
+            if (!res.ok) {
+                setError(data.error || "Execution failed");
+            } else {
+                render(data);
+            }
+        } catch (err) {
+            setError("Failed to contact server: " + err.message);
+        } finally {
+            setButtonsDisabled(false);
+        }
+    }
+
+    async function resetState() {
+        setError("");
+        setButtonsDisabled(true);
+        try {
+            const res = await fetch("/api/reset", { method: "POST" });
+            const data = await res.json();
+            render(data);
+        } catch (err) {
+            setError("Failed to reset: " + err.message);
+        } finally {
+            setButtonsDisabled(false);
+        }
+    }
+
+    function render(state) {
+        document.getElementById("containerType").textContent = "Container: " + state.containerType;
+        document.getElementById("kpiBeans").textContent = state.beans.length;
+        document.getElementById("kpiTasks").textContent = state.tasks.length;
+        document.getElementById("kpiAudit").textContent = state.auditEntries.length;
+        document.getElementById("beansCount").textContent = state.beans.length + " beans";
+        document.getElementById("tasksSubtitle").textContent = state.tasks.length + " tasks";
+
+        let success = 0, failed = 0, skipped = 0;
+        for (const t of state.tasks) {
+            if (!t.result) continue;
+            if (t.result.status === "SUCCESS") success++;
+            else if (t.result.status === "SKIPPED") skipped++;
+            else failed++;
+        }
+        document.getElementById("kpiSuccess").textContent = success;
+        document.getElementById("kpiFailed").textContent = failed;
+        document.getElementById("kpiSkipped").textContent = skipped;
+
+        renderDag(state.tasks);
+        renderTasksTable(state.tasks);
+
+        const beansList = document.getElementById("beansList");
+        beansList.innerHTML = state.beans.map(b => `<div class="bean-item">${esc(b)}</div>`).join("");
+
+        const eventLog = document.getElementById("eventLog");
+        eventLog.innerHTML = state.events.map(e => `<div class="log-line">${esc(e)}</div>`).join("") || `<div class="muted">No events yet.</div>`;
+        eventLog.scrollTop = eventLog.scrollHeight;
+
+        const auditLog = document.getElementById("auditLog");
+        auditLog.innerHTML = state.auditEntries.map(e => `<div class="log-line">${esc(e)}</div>`).join("") || `<div class="muted">Run a pipeline task to populate AuditService entries.</div>`;
+        auditLog.scrollTop = auditLog.scrollHeight;
+    }
+
+    function renderTasksTable(tasks) {
+        const tbody = document.getElementById("tasksBody");
+        tbody.innerHTML = tasks.map(t => {
+            const st = t.result ? t.result.status : "PENDING";
+            const tries = t.result ? t.result.attempts : "-";
+            const dur = t.result ? `${t.result.durationMs}ms` : "-";
+            const out = t.result
+                ? (t.result.returnValue ?? t.result.error ?? (t.result.threadName ? `thread: ${t.result.threadName}` : "-"))
+                : "-";
+            const deps = t.dependencies.length ? t.dependencies.map(d => `<span class="mono">${esc(d)}</span>`).join(", ") : `<span class="muted">none</span>`;
+            const cfg = [];
+            if (t.async) cfg.push(`<span class="tag">ASYNC</span>`);
+            if (t.retries > 0) cfg.push(`<span class="tag">RETRIES:${t.retries}</span>`);
+            if (t.timeoutMs > 0) cfg.push(`<span class="tag">TIMEOUT:${t.timeoutMs}ms</span>`);
+            if (!t.enabled) cfg.push(`<span class="tag tag-off">DISABLED</span>`);
+            return `<tr>
+                <td>
+                    <strong>${esc(t.name)}</strong>
+                    <div class="muted">${esc(t.description)}</div>
+                </td>
+                <td class="mono">${esc(t.group)}</td>
+                <td><span class="badge prio-${esc(t.priority)}">${esc(t.priority)}</span></td>
+                <td>${deps}</td>
+                <td>${cfg.join(" ") || `<span class="muted">sync</span>`}</td>
+                <td><span class="badge status-${esc(st)}">${esc(st)}</span></td>
+                <td class="mono">${esc(tries)}</td>
+                <td class="mono">${esc(dur)}</td>
+                <td class="mono" style="max-width:240px; word-break:break-word;">${esc(out)}</td>
+                <td><button class="sm" onclick="runAction('task', '${esc(t.name)}')">Run</button></td>
+            </tr>`;
+        }).join("");
+    }
+
+    function renderDag(tasks) {
+        const container = document.getElementById("dagContainer");
+        const byName = Object.fromEntries(tasks.map(t => [t.name, t]));
+        const levels = {};
+
+        function getLevel(name, seen = new Set()) {
+            if (levels[name] !== undefined) return levels[name];
+            if (seen.has(name)) return 0;
+            seen.add(name);
+            const t = byName[name];
+            if (!t || !t.dependencies.length) {
+                levels[name] = 0;
+                return 0;
+            }
+            const lvl = 1 + Math.max(...t.dependencies.map(d => getLevel(d, seen)));
+            levels[name] = lvl;
+            return lvl;
+        }
+
+        tasks.forEach(t => getLevel(t.name));
+        const columns = {};
+        for (const t of tasks) {
+            const l = levels[t.name];
+            (columns[l] = columns[l] || []).push(t);
+        }
+
+        const levelKeys = Object.keys(columns).map(Number).sort((a, b) => a - b);
+        const nodeW = 190, nodeH = 62, gapX = 95, gapY = 26, padX = 24, padY = 24;
+        const maxRows = Math.max(...levelKeys.map(k => columns[k].length));
+        const svgW = padX * 2 + levelKeys.length * nodeW + Math.max(0, levelKeys.length - 1) * gapX;
+        const svgH = padY * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * gapY;
+
+        const pos = {};
+        for (const k of levelKeys) {
+            const col = columns[k];
+            const colH = col.length * nodeH + (col.length - 1) * gapY;
+            const startY = (svgH - colH) / 2;
+            col.forEach((t, idx) => {
+                pos[t.name] = {
+                    x: padX + k * (nodeW + gapX),
+                    y: startY + idx * (nodeH + gapY)
+                };
+            });
+        }
+
+        let edgesSvg = "";
+        for (const t of tasks) {
+            const to = pos[t.name];
+            for (const dep of t.dependencies) {
+                const from = pos[dep];
+                if (!from) continue;
+                const x1 = from.x + nodeW, y1 = from.y + nodeH / 2;
+                const x2 = to.x, y2 = to.y + nodeH / 2;
+                const mx = (x1 + x2) / 2;
+                edgesSvg += `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2 - 4} ${y2}" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)" />`;
+            }
+        }
+
+        let nodesSvg = "";
+        for (const t of tasks) {
+            const p = pos[t.name];
+            const st = t.result ? t.result.status : "PENDING";
+            const colors = STATUS_COLORS[st] || STATUS_COLORS.PENDING;
+            const meta = `${t.priority}${t.async ? " · ASYNC" : ""}${t.retries > 0 ? " · R" + t.retries : ""}${t.timeoutMs > 0 ? " · T" + t.timeoutMs + "ms" : ""}`;
+            nodesSvg += `<g>
+                <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="10" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="1.8" />
+                <text x="${p.x + 12}" y="${p.y + 23}" fill="#f1f5f9" font-size="13" font-weight="700">${esc(t.name)}</text>
+                <text x="${p.x + 12}" y="${p.y + 40}" fill="#94a3b8" font-size="10.5" font-family="Consolas, monospace">${esc(meta)}</text>
+                <text x="${p.x + nodeW - 12}" y="${p.y + 23}" fill="${colors.badge}" font-size="10" font-weight="700" text-anchor="end">${esc(st)}</text>
+                ${t.result ? `<text x="${p.x + nodeW - 12}" y="${p.y + 40}" fill="#cbd5e1" font-size="10" text-anchor="end" font-family="Consolas, monospace">${t.result.durationMs}ms</text>` : ""}
+            </g>`;
+        }
+
+        container.innerHTML = `<svg class="dag" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
+            <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+                </marker>
+            </defs>
+            ${edgesSvg}
+            ${nodesSvg}
+        </svg>`;
+    }
+
+    fetchState().catch(err => setError("Unable to load initial state: " + err.message));
+</script>
+</body>
+</html>
